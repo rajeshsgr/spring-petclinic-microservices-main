@@ -1,0 +1,28 @@
+# Maven build output
+target/
+!.mvn/wrapper/maven-wrapper.jar
+
+# IDE
+.idea/
+*.iml
+.vscode/
+.classpath
+.project
+.settings/
+.sts4-cache/
+
+# OS
+.DS_Store
+
+# Logs
+*.log
+logs/
+
+# Secrets / local config
+.env
+*.pem
+*.key
+application-local.yml
+
+# Jenkins / misc
+*.tgz
