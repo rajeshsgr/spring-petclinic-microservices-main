@@ -1,0 +1,31 @@
+pipeline {
+  agent any
+  environment {
+    SERVICE      = 'spring-petclinic-genai-service'
+    COMPOSE_NAME = 'genai-service'
+  }
+  stages {
+    stage('Build & Test') {
+      when { anyOf { changeset "${SERVICE}/**"; triggeredBy 'UserIdCause' } }
+      steps { sh './mvnw -B verify -pl ${SERVICE} -am' }
+    }
+    stage('Build image') {
+      when {
+        allOf {
+          branch 'develop'
+          anyOf { changeset "${SERVICE}/**"; triggeredBy 'UserIdCause' }
+        }
+      }
+      steps { sh './mvnw -B install -DskipTests -P buildDocker -pl ${SERVICE} -am' }
+    }
+    stage('Deploy') {
+      when {
+        allOf {
+          branch 'develop'
+          anyOf { changeset "${SERVICE}/**"; triggeredBy 'UserIdCause' }
+        }
+      }
+      steps { sh 'docker-compose -p petclinic up -d --no-deps ${COMPOSE_NAME}' }
+    }
+  }
+}
