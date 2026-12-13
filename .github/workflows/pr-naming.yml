@@ -1,0 +1,54 @@
+name: PR naming check
+on:
+  pull_request:
+    types: [opened, edited, synchronize, reopened]
+    branches: [develop, main]
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Validate branch, title and Jira issue
+        env:
+          BRANCH: ${{ github.head_ref }}
+          TITLE: ${{ github.event.pull_request.title }}
+          JIRA_BASE_URL: ${{ secrets.JIRA_BASE_URL }}
+          JIRA_USER_EMAIL: ${{ secrets.JIRA_USER_EMAIL }}
+          JIRA_API_TOKEN: ${{ secrets.JIRA_API_TOKEN }}
+        run: |
+          # allow release PRs from develop into main
+          if [ "$BRANCH" = "develop" ]; then exit 0; fi
+
+          if ! echo "$BRANCH" | grep -Eq '^(feature|bugfix|hotfix)/US-[0-9]+-[a-z0-9-]+$'; then
+            echo "::error::Branch '$BRANCH' must look like feature/US-12-short-description"
+            exit 1
+          fi
+
+          if ! echo "$TITLE" | grep -Eq '^US-[0-9]+ '; then
+            echo "::error::PR title must start with the Jira key, e.g. 'US-12 add owner search'"
+            exit 1
+          fi
+
+          BRANCH_KEY=$(echo "$BRANCH" | grep -Eo 'US-[0-9]+' | head -1)
+          TITLE_KEY=$(echo "$TITLE" | grep -Eo '^US-[0-9]+')
+          if [ "$BRANCH_KEY" != "$TITLE_KEY" ]; then
+            echo "::error::Branch key ($BRANCH_KEY) and PR title key ($TITLE_KEY) must match"
+            exit 1
+          fi
+
+          if [ -z "$JIRA_API_TOKEN" ]; then
+            echo "::error::Jira secrets are not set (JIRA_BASE_URL, JIRA_USER_EMAIL, JIRA_API_TOKEN)"
+            exit 1
+          fi
+
+          CODE=$(curl -s -o /dev/null -w "%{http_code}" \
+            -u "$JIRA_USER_EMAIL:$JIRA_API_TOKEN" \
+            -H "Accept: application/json" \
+            "$JIRA_BASE_URL/rest/api/3/issue/$BRANCH_KEY?fields=status")
+
+          case "$CODE" in
+            200) echo "Naming OK, $BRANCH_KEY exists in Jira" ;;
+            404) echo "::error::$BRANCH_KEY does not exist in Jira (or you have no access to it)"; exit 1 ;;
+            401|403) echo "::error::Jira rejected the credentials (HTTP $CODE). Check the secrets."; exit 1 ;;
+            *) echo "::error::Unexpected Jira response (HTTP $CODE)"; exit 1 ;;
+          esac
