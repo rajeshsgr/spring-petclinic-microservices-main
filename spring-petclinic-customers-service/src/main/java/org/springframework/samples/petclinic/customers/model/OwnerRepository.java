@@ -15,6 +15,8 @@
  */
 package org.springframework.samples.petclinic.customers.model;
 
+import java.util.List;
+
 import org.springframework.data.jpa.repository.JpaRepository;
 
 /**
@@ -27,4 +29,11 @@ import org.springframework.data.jpa.repository.JpaRepository;
  * @author Michael Isvy
  * @author Maciej Szarlinski
  */
-public interface OwnerRepository extends JpaRepository<Owner, Integer> { }
+public interface OwnerRepository extends JpaRepository<Owner, Integer> {
+
+    /**
+     * Find owners whose last name starts with the given prefix, ignoring case.
+     * Spring Data escapes LIKE wildcards ({@code %}, {@code _}) in the argument, so they match literally.
+     */
+    List<Owner> findByLastNameStartingWithIgnoreCase(String lastName);
+}
