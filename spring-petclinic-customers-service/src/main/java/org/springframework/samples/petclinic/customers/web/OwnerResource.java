@@ -25,6 +25,7 @@ import org.springframework.samples.petclinic.customers.web.mapper.OwnerEntityMap
 import org.springframework.samples.petclinic.customers.model.Owner;
 import org.springframework.samples.petclinic.customers.model.OwnerRepository;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.server.ResponseStatusException;
 
 import java.util.List;
 import java.util.Optional;
@@ -42,6 +43,9 @@ import java.util.Optional;
 class OwnerResource {
 
     private static final Logger log = LoggerFactory.getLogger(OwnerResource.class);
+
+    /** Matches the maximum length of {@code Owner.lastName} (VARCHAR(30)). */
+    static final int MAX_LAST_NAME_SEARCH_LENGTH = 30;
 
     private final OwnerRepository ownerRepository;
     private final OwnerEntityMapper ownerEntityMapper;
@@ -70,11 +74,20 @@ class OwnerResource {
     }
 
     /**
-     * Read List of Owners
+     * Read List of Owners, optionally filtered by a case-insensitive last-name prefix.
+     * An absent, empty or blank {@code lastName} returns all owners.
      */
     @GetMapping
-    public List<Owner> findAll() {
-        return ownerRepository.findAll();
+    public List<Owner> findAll(@RequestParam(name = "lastName", required = false) String lastName) {
+        String term = lastName == null ? "" : lastName.trim();
+        if (term.isEmpty()) {
+            return ownerRepository.findAll();
+        }
+        if (term.length() > MAX_LAST_NAME_SEARCH_LENGTH) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                "lastName must be at most " + MAX_LAST_NAME_SEARCH_LENGTH + " characters");
+        }
+        return ownerRepository.findByLastNameStartingWithIgnoreCase(term);
     }
 
     /**
