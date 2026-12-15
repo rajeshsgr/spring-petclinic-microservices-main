@@ -52,7 +52,7 @@ description: "Task list for US-12 Blank Owner Search Term Returns All Owners"
 
 > **NOTE**: Write this test FIRST and run it. Per research.md R1 it is expected to pass against the current code. If it fails, T003 fixes the code.
 
-- [ ] T002 [US1] Widen `shouldReturnAllOwnersWhenTermIsBlank` in spring-petclinic-customers-service/src/test/java/org/springframework/samples/petclinic/customers/web/OwnerResourceTest.java so that it covers these 4 cases, each as its own request:
+- [X] T002 [US1] Widen `shouldReturnAllOwnersWhenTermIsBlank` in spring-petclinic-customers-service/src/test/java/org/springframework/samples/petclinic/customers/web/OwnerResourceTest.java so that it covers these 4 cases, each as its own request:
   - `GET /owners?lastName=%20`
   - `GET /owners?lastName=%20%20%20`
   - `GET /owners` with `.param("lastName", "   ")` (literal spaces)
@@ -102,7 +102,7 @@ description: "Task list for US-12 Blank Owner Search Term Returns All Owners"
 **Purpose**: Final verification and scope check
 
 - [ ] T006 Run the full gate `./mvnw -B verify -pl spring-petclinic-customers-service -am` from the repository root. Required result: `BUILD SUCCESS`, 0 failures, no tests skipped or removed (FR-007, SC-004, quickstart.md §1)
-- [ ] T007 Check scope with `git status` / `git diff --stat`: only spring-petclinic-customers-service/src/test/java/org/springframework/samples/petclinic/customers/web/OwnerResourceTest.java (and, only if T003 needed it, spring-petclinic-customers-service/src/main/java/org/springframework/samples/petclinic/customers/web/OwnerResource.java) changed. No protected files changed (Jenkinsfile, `.github/`, `docker-compose.yml`, root pom versions, `docs/architecture.md`; Constitution V). No new dependencies. Do not commit (run rules).
+- [X] T007 Check scope with `git status` / `git diff --stat`: only spring-petclinic-customers-service/src/test/java/org/springframework/samples/petclinic/customers/web/OwnerResourceTest.java (and, only if T003 needed it, spring-petclinic-customers-service/src/main/java/org/springframework/samples/petclinic/customers/web/OwnerResource.java) changed. No protected files changed (Jenkinsfile, `.github/`, `docker-compose.yml`, root pom versions, `docs/architecture.md`; Constitution V). No new dependencies. Do not commit (run rules).
 
 ---
 
