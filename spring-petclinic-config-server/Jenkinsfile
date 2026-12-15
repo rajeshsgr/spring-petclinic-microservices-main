@@ -9,6 +9,21 @@ pipeline {
       when { anyOf { changeset "${SERVICE}/**"; triggeredBy 'UserIdCause' } }
       steps { sh './mvnw -B verify -pl ${SERVICE} -am' }
     }
+
+    stage('AI Code Review') {
+      when { allOf { changeRequest(); changeset "${SERVICE}/**" } }
+      steps {
+        withCredentials([string(credentialsId: 'factory-token', variable: 'FACTORY_TOKEN')]) {
+          sh '''
+            out=$(curl -sS --fail-with-body --max-time 1200 -X POST http://host.docker.internal:8000/api/reviews \
+              -H "X-Factory-Token: $FACTORY_TOKEN" -H "Content-Type: application/json" \
+              -d "{\\"pr\\": $CHANGE_ID}") || { echo "$out"; exit 1; }
+            echo "$out"
+            if echo "$out" | grep -q '"passed":false'; then echo "AI code review requested changes"; exit 1; fi
+          '''
+        }
+      }
+    }
     stage('Build image') {
       when {
         allOf {
