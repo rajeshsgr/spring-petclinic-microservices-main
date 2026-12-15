@@ -5,13 +5,31 @@ pipeline {
     COMPOSE_NAME = 'discovery-server'
   }
   stages {
+    stage('Detect PR changes') {
+      when { changeRequest() }
+      steps {
+        withCredentials([usernamePassword(credentialsId: 'github-creds', usernameVariable: 'GH_USER', passwordVariable: 'GH_PASS')]) {
+          script {
+            def rc = sh(returnStatus: true, script: '''
+              set +x
+              AUTH=$(printf '%s:%s' "$GH_USER" "$GH_PASS" | base64 | tr -d '\\n')
+              git -c "http.extraheader=Authorization: Basic $AUTH" fetch -q --no-tags origin "+refs/heads/${CHANGE_TARGET}:refs/remotes/origin/${CHANGE_TARGET}" || exit 2
+              out=$(git diff --name-only "origin/${CHANGE_TARGET}...HEAD") || exit 2
+              echo "$out" | grep -q "^${SERVICE}/"
+            ''')
+            env.PR_TOUCHES = (rc == 0 || rc == 2) ? 'true' : 'false'
+            echo "PR touches ${SERVICE}: ${env.PR_TOUCHES} (exit code ${rc}; 2 means could not tell, so run)"
+          }
+        }
+      }
+    }
     stage('Build & Test') {
-      when { anyOf { changeset "${SERVICE}/**"; triggeredBy 'UserIdCause' } }
+      when { anyOf { changeset "${SERVICE}/**"; triggeredBy 'UserIdCause'; expression { env.PR_TOUCHES == 'true' } } }
       steps { sh './mvnw -B verify -pl ${SERVICE} -am' }
     }
 
     stage('AI Code Review') {
-      when { allOf { changeRequest(); changeset "${SERVICE}/**" } }
+      when { allOf { changeRequest(); expression { env.PR_TOUCHES == 'true' } } }
       steps {
         withCredentials([string(credentialsId: 'factory-token', variable: 'FACTORY_TOKEN')]) {
           sh '''
