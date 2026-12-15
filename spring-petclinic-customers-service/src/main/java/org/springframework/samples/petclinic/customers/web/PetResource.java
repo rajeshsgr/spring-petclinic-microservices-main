@@ -21,9 +21,13 @@ import jakarta.validation.constraints.Min;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.ProblemDetail;
 import org.springframework.samples.petclinic.customers.model.*;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.server.ResponseStatusException;
 
+import java.time.LocalDate;
+import java.time.ZoneOffset;
 import java.util.List;
 
 /**
@@ -38,6 +42,8 @@ import java.util.List;
 class PetResource {
 
     private static final Logger log = LoggerFactory.getLogger(PetResource.class);
+
+    static final String BIRTH_DATE_IN_FUTURE_MESSAGE = "Birth date cannot be in the future";
 
     private final PetRepository petRepository;
     private final OwnerRepository ownerRepository;
@@ -58,6 +64,8 @@ class PetResource {
         @RequestBody @Valid PetRequest petRequest,
         @PathVariable("ownerId") @Min(1) int ownerId) {
 
+        checkBirthDateNotInFuture(petRequest);
+
         Owner owner = ownerRepository.findById(ownerId)
             .orElseThrow(() -> new ResourceNotFoundException("Owner " + ownerId + " not found"));
 
@@ -70,8 +78,29 @@ class PetResource {
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void processUpdateForm(@Valid @RequestBody PetRequest petRequest,
                                   @PathVariable("petId") @Min(1) int petId) {
+        checkBirthDateNotInFuture(petRequest);
         Pet pet = findPetById(petId);
         save(pet, petRequest);
+    }
+
+    /**
+     * Rejects a birth date later than today. Jackson parses the "yyyy-MM-dd" value at midnight UTC,
+     * so the calendar date the caller sent is read back in UTC and compared with today's date in the
+     * server's default time zone. A missing birth date is left as before.
+     */
+    private void checkBirthDateNotInFuture(PetRequest petRequest) {
+        if (petRequest.birthDate() == null) {
+            return;
+        }
+        LocalDate birthDate = petRequest.birthDate().toInstant().atZone(ZoneOffset.UTC).toLocalDate();
+        if (birthDate.isAfter(LocalDate.now())) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, BIRTH_DATE_IN_FUTURE_MESSAGE);
+        }
+    }
+
+    @ExceptionHandler(ResponseStatusException.class)
+    ProblemDetail handleResponseStatusException(ResponseStatusException ex) {
+        return ex.getBody();
     }
 
     private Pet save(final Pet pet, final PetRequest petRequest) {

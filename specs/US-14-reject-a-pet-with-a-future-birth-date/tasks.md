@@ -43,9 +43,9 @@ No other files are changed (no `model/`, DB scripts, `application.yml`, pom or p
 
 **⚠️ CRITICAL**: No user story wiring can begin until this phase is complete.
 
-- [ ] T002 [P] In `WEB/PetRequest.java`, remove the `@PastOrPresent` annotation and its `jakarta.validation.constraints.PastOrPresent` import from `birthDate` (data-model.md `PetRequest.birthDate`; research R1/R2); keep `@JsonFormat(pattern = "yyyy-MM-dd")` on it and leave `PetRequest.name` (data-model.md `PetRequest.name`) and `PetRequest.typeId` (data-model.md `PetRequest.typeId`) unchanged
-- [ ] T003 In `WEB/PetResource.java`, add a constant `BIRTH_DATE_IN_FUTURE_MESSAGE = "Birth date cannot be in the future"` and a private method `checkBirthDateNotInFuture(PetRequest petRequest)` implementing data-model.md Rule BD-1 for `PetRequest.birthDate`: skip when null; otherwise compute `birthDate().toInstant().atZone(ZoneOffset.UTC).toLocalDate()` and, if it `isAfter(LocalDate.now())`, throw `new ResponseStatusException(HttpStatus.BAD_REQUEST, BIRTH_DATE_IN_FUTURE_MESSAGE)` (plan.md implementation note 1; research R2). Do not call it yet; no service layer or new class
-- [ ] T004 In `WEB/PetResource.java`, add a controller-local `@ExceptionHandler(ResponseStatusException.class)` method returning `ex.getBody()` as a `ProblemDetail` so the response is `application/problem+json` with `detail` = the message, per contracts/pets-api.md "400 response body" and research R3 (no `@ControllerAdvice`, no `application.yml` change)
+- [X] T002 [P] In `WEB/PetRequest.java`, remove the `@PastOrPresent` annotation and its `jakarta.validation.constraints.PastOrPresent` import from `birthDate` (data-model.md `PetRequest.birthDate`; research R1/R2); keep `@JsonFormat(pattern = "yyyy-MM-dd")` on it and leave `PetRequest.name` (data-model.md `PetRequest.name`) and `PetRequest.typeId` (data-model.md `PetRequest.typeId`) unchanged
+- [X] T003 In `WEB/PetResource.java`, add a constant `BIRTH_DATE_IN_FUTURE_MESSAGE = "Birth date cannot be in the future"` and a private method `checkBirthDateNotInFuture(PetRequest petRequest)` implementing data-model.md Rule BD-1 for `PetRequest.birthDate`: skip when null; otherwise compute `birthDate().toInstant().atZone(ZoneOffset.UTC).toLocalDate()` and, if it `isAfter(LocalDate.now())`, throw `new ResponseStatusException(HttpStatus.BAD_REQUEST, BIRTH_DATE_IN_FUTURE_MESSAGE)` (plan.md implementation note 1; research R2). Do not call it yet; no service layer or new class
+- [X] T004 In `WEB/PetResource.java`, add a controller-local `@ExceptionHandler(ResponseStatusException.class)` method returning `ex.getBody()` as a `ProblemDetail` so the response is `application/problem+json` with `detail` = the message, per contracts/pets-api.md "400 response body" and research R3 (no `@ControllerAdvice`, no `application.yml` change)
 
 **Checkpoint**: Module compiles (`./mvnw -B test-compile -pl spring-petclinic-customers-service -am`); the rule exists once and is ready to be called by both handlers.
 
@@ -61,12 +61,12 @@ No other files are changed (no `model/`, DB scripts, `application.yml`, pom or p
 
 > Write these first; they MUST fail (missing `$.detail` / save assertions) before T007.
 
-- [ ] T005 [US1] In `TEST/PetResourceTest.java`, strengthen the existing `shouldRejectFuturePetBirthdayOnPost` (one year ahead): stub `ownerRepository.findById(2)` with an owner, and additionally assert `jsonPath("$.detail").value("Birth date cannot be in the future")` and `verify(petRepository, never()).save(any(Pet.class))` (research R4; quickstart table row 1)
-- [ ] T006 [US1] In `TEST/PetResourceTest.java`, add `shouldRejectPetBirthdayOfTomorrowOnPost` using `LocalDate.now().plusDays(1)` (smallest future value, spec Edge Cases) asserting 400, the `$.detail` message, and `verify(petRepository, never()).save(any(Pet.class))`
+- [X] T005 [US1] In `TEST/PetResourceTest.java`, strengthen the existing `shouldRejectFuturePetBirthdayOnPost` (one year ahead): stub `ownerRepository.findById(2)` with an owner, and additionally assert `jsonPath("$.detail").value("Birth date cannot be in the future")` and `verify(petRepository, never()).save(any(Pet.class))` (research R4; quickstart table row 1)
+- [X] T006 [US1] In `TEST/PetResourceTest.java`, add `shouldRejectPetBirthdayOfTomorrowOnPost` using `LocalDate.now().plusDays(1)` (smallest future value, spec Edge Cases) asserting 400, the `$.detail` message, and `verify(petRepository, never()).save(any(Pet.class))`
 
 ### Implementation for User Story 1
 
-- [ ] T007 [US1] In `WEB/PetResource.java`, call `checkBirthDateNotInFuture(petRequest)` as the first statement of `processCreationForm`, before `ownerRepository.findById` (FR-004; contracts/pets-api.md: future date returns 400 even if owner is unknown)
+- [X] T007 [US1] In `WEB/PetResource.java`, call `checkBirthDateNotInFuture(petRequest)` as the first statement of `processCreationForm`, before `ownerRepository.findById` (FR-004; contracts/pets-api.md: future date returns 400 even if owner is unknown)
 - [ ] T008 [US1] Run `./mvnw -B test -pl spring-petclinic-customers-service -am -Dtest=PetResourceTest -Dsurefire.failIfNoSpecifiedTests=false` and confirm T005/T006 pass in `TEST/PetResourceTest.java`
 
 **Checkpoint**: Create path enforces the rule; US1 is independently demonstrable.
@@ -83,12 +83,12 @@ No other files are changed (no `model/`, DB scripts, `application.yml`, pom or p
 
 > Write these first; they MUST fail before T011.
 
-- [ ] T009 [US2] In `TEST/PetResourceTest.java`, strengthen the existing `shouldRejectFuturePetBirthdayOnUpdate`: stub `petRepository.findById(2)` with a pet from `setupPet()` whose birth date is pre-set to a known past `Date` (e.g. 2020-01-01), and additionally assert `jsonPath("$.detail").value("Birth date cannot be in the future")`, `verify(petRepository, never()).save(any(Pet.class))`, and that `pet.getBirthDate()` and `pet.getName()` are unchanged (spec US2 scenario 2; quickstart table row 2)
-- [ ] T010 [US2] In `TEST/PetResourceTest.java`, add `shouldRejectPetBirthdayOfTomorrowOnUpdate` using `LocalDate.now().plusDays(1)` asserting 400, the `$.detail` message, and `verify(petRepository, never()).save(any(Pet.class))`
+- [X] T009 [US2] In `TEST/PetResourceTest.java`, strengthen the existing `shouldRejectFuturePetBirthdayOnUpdate`: stub `petRepository.findById(2)` with a pet from `setupPet()` whose birth date is pre-set to a known past `Date` (e.g. 2020-01-01), and additionally assert `jsonPath("$.detail").value("Birth date cannot be in the future")`, `verify(petRepository, never()).save(any(Pet.class))`, and that `pet.getBirthDate()` and `pet.getName()` are unchanged (spec US2 scenario 2; quickstart table row 2)
+- [X] T010 [US2] In `TEST/PetResourceTest.java`, add `shouldRejectPetBirthdayOfTomorrowOnUpdate` using `LocalDate.now().plusDays(1)` asserting 400, the `$.detail` message, and `verify(petRepository, never()).save(any(Pet.class))`
 
 ### Implementation for User Story 2
 
-- [ ] T011 [US2] In `WEB/PetResource.java`, call the same `checkBirthDateNotInFuture(petRequest)` as the first statement of `processUpdateForm`, before `findPetById(petId)` (FR-004, FR-007 — single shared rule)
+- [X] T011 [US2] In `WEB/PetResource.java`, call the same `checkBirthDateNotInFuture(petRequest)` as the first statement of `processUpdateForm`, before `findPetById(petId)` (FR-004, FR-007 — single shared rule)
 - [ ] T012 [US2] Run `./mvnw -B test -pl spring-petclinic-customers-service -am -Dtest=PetResourceTest -Dsurefire.failIfNoSpecifiedTests=false` and confirm T009/T010 pass in `TEST/PetResourceTest.java`
 
 **Checkpoint**: Both create and update reject future dates with the same message; nothing is stored.
@@ -105,9 +105,9 @@ No other files are changed (no `model/`, DB scripts, `application.yml`, pom or p
 
 > These guard existing behaviour; they should pass once Phase 2 is done (they would fail on servers east of UTC with the old `@PastOrPresent` for the "today" case — research R2).
 
-- [ ] T013 [US3] In `TEST/PetResourceTest.java`, add `shouldCreatePetWithTodayBirthDate` (`LocalDate.now().toString()`) in the style of `shouldCreatePetWithoutBodyId`: stub owner, pet type and `save`; expect 201 and `jsonPath("$.name")`; `verify(petRepository).save(any(Pet.class))` (spec US3 scenario 1)
-- [ ] T014 [US3] In `TEST/PetResourceTest.java`, add `shouldCreatePetWithPastBirthDate` (e.g. `LocalDate.now().minusYears(2)`) expecting 201 and `save` called (spec US3 scenario 2); keep the existing `shouldCreatePetWithoutBodyId` unchanged
-- [ ] T015 [US3] In `TEST/PetResourceTest.java`, add `shouldUpdatePetWithTodayBirthDate` and `shouldUpdatePetWithPastBirthDate` in the style of `shouldUpdatePetUsingPathIdWithoutBodyId`: expect 204, `verify(petRepository).save(pet)`, and the pet's name updated (spec US3 scenario 3); keep existing update/404 tests unchanged
+- [X] T013 [US3] In `TEST/PetResourceTest.java`, add `shouldCreatePetWithTodayBirthDate` (`LocalDate.now().toString()`) in the style of `shouldCreatePetWithoutBodyId`: stub owner, pet type and `save`; expect 201 and `jsonPath("$.name")`; `verify(petRepository).save(any(Pet.class))` (spec US3 scenario 1)
+- [X] T014 [US3] In `TEST/PetResourceTest.java`, add `shouldCreatePetWithPastBirthDate` (e.g. `LocalDate.now().minusYears(2)`) expecting 201 and `save` called (spec US3 scenario 2); keep the existing `shouldCreatePetWithoutBodyId` unchanged
+- [X] T015 [US3] In `TEST/PetResourceTest.java`, add `shouldUpdatePetWithTodayBirthDate` and `shouldUpdatePetWithPastBirthDate` in the style of `shouldUpdatePetUsingPathIdWithoutBodyId`: expect 204, `verify(petRepository).save(pet)`, and the pet's name updated (spec US3 scenario 3); keep existing update/404 tests unchanged
 - [ ] T016 [US3] Run `./mvnw -B test -pl spring-petclinic-customers-service -am -Dtest=PetResourceTest -Dsurefire.failIfNoSpecifiedTests=false` and confirm T013–T015 and all pre-existing `PetResourceTest` tests pass
 
 **Checkpoint**: All three stories verified together in `PetResourceTest`.
@@ -116,9 +116,9 @@ No other files are changed (no `model/`, DB scripts, `application.yml`, pom or p
 
 ## Phase 6: Polish & Cross-Cutting Concerns
 
-- [ ] T017 Review `WEB/PetResource.java` and `WEB/PetRequest.java`: no unused imports (e.g. `PastOrPresent`), new imports (`java.time.LocalDate`, `java.time.ZoneOffset`, `org.springframework.http.ProblemDetail`, `org.springframework.web.server.ResponseStatusException`) present, message defined once, existing 404 (`ResourceNotFoundException`) behaviour untouched
+- [X] T017 Review `WEB/PetResource.java` and `WEB/PetRequest.java`: no unused imports (e.g. `PastOrPresent`), new imports (`java.time.LocalDate`, `java.time.ZoneOffset`, `org.springframework.http.ProblemDetail`, `org.springframework.web.server.ResponseStatusException`) present, message defined once, existing 404 (`ResourceNotFoundException`) behaviour untouched
 - [ ] T018 Run the gate `./mvnw -B verify -pl spring-petclinic-customers-service -am` (quickstart.md §1) and confirm `BUILD SUCCESS` with all existing and new customers-service tests passing (FR-011, SC-004)
-- [ ] T019 Confirm via `git status` that only `WEB/PetResource.java`, `WEB/PetRequest.java`, `TEST/PetResourceTest.java` and `specs/US-14-reject-a-pet-with-a-future-birth-date/tasks.md` changed; do not commit or switch branches (run rules)
+- [X] T019 Confirm via `git status` that only `WEB/PetResource.java`, `WEB/PetRequest.java`, `TEST/PetResourceTest.java` and `specs/US-14-reject-a-pet-with-a-future-birth-date/tasks.md` changed; do not commit or switch branches (run rules)
 
 ---
 
