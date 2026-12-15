@@ -24,7 +24,6 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
 import org.springframework.samples.petclinic.customers.model.*;
 import org.springframework.web.bind.annotation.*;
-import org.springframework.web.server.ResponseStatusException;
 
 import java.time.LocalDate;
 import java.time.ZoneOffset;
@@ -94,26 +93,27 @@ class PetResource {
         }
         LocalDate birthDate = petRequest.birthDate().toInstant().atZone(ZoneOffset.UTC).toLocalDate();
         if (birthDate.isAfter(LocalDate.now())) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, BIRTH_DATE_IN_FUTURE_MESSAGE);
+            throw new BirthDateInFutureException();
         }
     }
 
     /**
-     * Renders only the future-birth-date rejection as a {@link ProblemDetail} so its message reaches the
-     * caller. Any other {@link ResponseStatusException} is rethrown unchanged, which lets Spring continue
-     * with its normal exception resolution as if this handler did not match.
+     * Renders the future-birth-date rejection as an {@code application/problem+json} 400 whose
+     * {@code detail} is the message. The handler is bound to its own exception type, so no other
+     * exception is affected.
      */
-    @ExceptionHandler(ResponseStatusException.class)
-    ProblemDetail handleFutureBirthDate(ResponseStatusException ex) {
-        if (!isFutureBirthDateRejection(ex)) {
-            throw ex;
-        }
-        return ex.getBody();
+    @ExceptionHandler(BirthDateInFutureException.class)
+    ProblemDetail handleBirthDateInFuture(BirthDateInFutureException ex) {
+        return ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, ex.getMessage());
     }
 
-    private static boolean isFutureBirthDateRejection(ResponseStatusException ex) {
-        return ex.getStatusCode().value() == HttpStatus.BAD_REQUEST.value()
-            && BIRTH_DATE_IN_FUTURE_MESSAGE.equals(ex.getReason());
+    /**
+     * Thrown only by {@link #checkBirthDateNotInFuture(PetRequest)}; private to this controller.
+     */
+    private static final class BirthDateInFutureException extends RuntimeException {
+        BirthDateInFutureException() {
+            super(BIRTH_DATE_IN_FUTURE_MESSAGE);
+        }
     }
 
     private Pet save(final Pet pet, final PetRequest petRequest) {

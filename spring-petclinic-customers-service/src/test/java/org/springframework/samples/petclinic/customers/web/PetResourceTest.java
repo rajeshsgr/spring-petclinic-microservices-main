@@ -99,13 +99,12 @@ class PetResourceTest {
             .andExpect(status().isBadRequest());
     }
 
+    /**
+     * Spec US2-2 (pet unchanged): the controller can only change a stored pet by loading it with
+     * {@code findById} and writing it with {@code save}. Neither is called, so the stored pet cannot change.
+     */
     @Test
-    void shouldRejectFutureBirthDateOnUpdateBeforeLoadingPetAndKeepPetUnchanged() throws Exception {
-        Pet pet = setupPet();
-        Date originalBirthDate = Date.from(LocalDate.of(2020, 1, 1).atStartOfDay(ZoneOffset.UTC).toInstant());
-        pet.setBirthDate(originalBirthDate);
-        given(petRepository.findById(2)).willReturn(Optional.of(pet));
-
+    void shouldRejectFutureBirthDateOnUpdateWithoutLoadingOrSavingPet() throws Exception {
         String futureDate = LocalDate.now().plusYears(1).toString();
 
         mvc.perform(put("/owners/2/pets/2")
@@ -114,12 +113,13 @@ class PetResourceTest {
                     {"name": "Changed", "typeId": 6, "birthDate": "%s"}
                     """.formatted(futureDate)))
             .andExpect(status().isBadRequest())
+            .andExpect(content().contentType(MediaType.APPLICATION_PROBLEM_JSON))
+            .andExpect(jsonPath("$.status").value(400))
             .andExpect(jsonPath("$.detail").value(BIRTH_DATE_IN_FUTURE_MESSAGE));
 
         verify(petRepository, never()).findById(anyInt());
+        verify(petRepository, never()).findPetTypeById(anyInt());
         verify(petRepository, never()).save(any(Pet.class));
-        assertThat(pet.getBirthDate()).isEqualTo(originalBirthDate);
-        assertThat(pet.getName()).isEqualTo("Basil");
     }
 
     @Test
@@ -132,6 +132,7 @@ class PetResourceTest {
                     {"name": "Basil", "typeId": 6, "birthDate": "%s"}
                     """.formatted(tomorrow)))
             .andExpect(status().isBadRequest())
+            .andExpect(content().contentType(MediaType.APPLICATION_PROBLEM_JSON))
             .andExpect(jsonPath("$.detail").value(BIRTH_DATE_IN_FUTURE_MESSAGE));
 
         verify(petRepository, never()).findById(anyInt());
@@ -149,6 +150,8 @@ class PetResourceTest {
                     {"name": "Basil", "typeId": 6, "birthDate": "%s"}
                     """.formatted(futureDate)))
             .andExpect(status().isBadRequest())
+            .andExpect(content().contentType(MediaType.APPLICATION_PROBLEM_JSON))
+            .andExpect(jsonPath("$.status").value(400))
             .andExpect(jsonPath("$.detail").value(BIRTH_DATE_IN_FUTURE_MESSAGE));
 
         verify(ownerRepository, never()).findById(anyInt());
@@ -166,6 +169,7 @@ class PetResourceTest {
                     {"name": "Basil", "typeId": 6, "birthDate": "%s"}
                     """.formatted(tomorrow)))
             .andExpect(status().isBadRequest())
+            .andExpect(content().contentType(MediaType.APPLICATION_PROBLEM_JSON))
             .andExpect(jsonPath("$.detail").value(BIRTH_DATE_IN_FUTURE_MESSAGE));
 
         verify(ownerRepository, never()).findById(anyInt());

@@ -134,6 +134,16 @@ No other files are changed (no `model/`, DB scripts, `application.yml`, pom or p
 
 ---
 
+## Phase 8: Review Fixes (round 2)
+
+**Purpose**: Second code review. spec.md and plan.md are intentionally left unchanged in this round (run instructions), so the spec/plan findings are recorded in the implementation report, not fixed here.
+
+- [X] T025 In `WEB/PetResource.java`, replace the message-string match: `checkBirthDateNotInFuture` throws a private nested `BirthDateInFutureException`, and `@ExceptionHandler(BirthDateInFutureException.class)` returns `ProblemDetail.forStatusAndDetail(BAD_REQUEST, message)` directly (no rethrow path)
+- [X] T026 In `TEST/PetResourceTest.java`, replace the vacuous "pet unchanged" test with `shouldRejectFutureBirthDateOnUpdateWithoutLoadingOrSavingPet` (no stubbed pet; asserts `findById`, `findPetTypeById` and `save` are never called)
+- [X] T027 In `TEST/PetResourceTest.java`, assert `Content-Type: application/problem+json` in all four new rejection tests (contracts/pets-api.md "400 response body")
+
+---
+
 ## Dependencies & Execution Order
 
 ### Phase Dependencies
