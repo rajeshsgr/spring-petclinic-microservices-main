@@ -1,8 +1,14 @@
 package org.springframework.samples.petclinic.customers.web;
 
+import java.net.URI;
 import java.util.List;
+import java.util.stream.Stream;
 
+import org.junit.jupiter.api.Named;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.MethodSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.http.MediaType;
@@ -13,6 +19,7 @@ import org.springframework.samples.petclinic.customers.web.mapper.OwnerEntityMap
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.RequestBuilder;
 import org.springframework.test.web.servlet.ResultActions;
 
 import static org.mockito.ArgumentMatchers.anyString;
@@ -124,12 +131,30 @@ class OwnerResourceTest {
         verifyFindAllOnly();
     }
 
-    @Test
-    void shouldReturnAllOwnersWhenTermIsBlank() throws Exception {
-        mvc.perform(get("/owners?lastName=%20%20%20"))
-            .andExpect(status().isOk());
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("blankTermRequests")
+    void shouldReturnAllOwnersWhenTermIsBlank(RequestBuilder request) throws Exception {
+        List<Owner> allOwners = List.of(davis(), franklin());
+        given(ownerRepository.findAll()).willReturn(allOwners);
+
+        mvc.perform(request)
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.length()").value(allOwners.size()));
 
         verifyFindAllOnly();
+    }
+
+    static Stream<Arguments> blankTermRequests() {
+        return Stream.of(
+            Arguments.of(Named.of("single encoded space %20",
+                get(URI.create("/owners?lastName=%20")).accept(MediaType.APPLICATION_JSON))),
+            Arguments.of(Named.of("repeated encoded spaces %20%20%20",
+                get(URI.create("/owners?lastName=%20%20%20")).accept(MediaType.APPLICATION_JSON))),
+            Arguments.of(Named.of("literal spaces",
+                get("/owners").param("lastName", "   ").accept(MediaType.APPLICATION_JSON))),
+            Arguments.of(Named.of("40 encoded spaces (longer than the 30-char limit)",
+                get(URI.create("/owners?lastName=" + "%20".repeat(40))).accept(MediaType.APPLICATION_JSON)))
+        );
     }
 
     private void verifyFindAllOnly() {
@@ -148,6 +173,16 @@ class OwnerResourceTest {
         pet.setId(2);
         pet.setName("Basil");
         owner.addPet(pet);
+        return owner;
+    }
+
+    private static Owner franklin() {
+        Owner owner = new Owner();
+        owner.setFirstName("George");
+        owner.setLastName("Franklin");
+        owner.setAddress("110 W. Liberty St.");
+        owner.setCity("Madison");
+        owner.setTelephone("6085551023");
         return owner;
     }
 }
