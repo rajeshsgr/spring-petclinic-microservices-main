@@ -122,6 +122,18 @@ No other files are changed (no `model/`, DB scripts, `application.yml`, pom or p
 
 ---
 
+## Phase 7: Review Fixes
+
+**Purpose**: Changes requested by the code review. T005 and T009 are delivered as *new* tests; the original `shouldRejectFuturePetBirthdayOnPost` / `shouldRejectFuturePetBirthdayOnUpdate` are kept exactly as on `main` (SC-004 "unchanged").
+
+- [X] T020 In `TEST/PetResourceTest.java`, restore `shouldRejectFuturePetBirthdayOnPost` and `shouldRejectFuturePetBirthdayOnUpdate` to their `main` versions; add `shouldRejectFutureBirthDateOnPostBeforeOwnerLookup` and `shouldRejectFutureBirthDateOnUpdateBeforeLoadingPetAndKeepPetUnchanged` carrying the stronger assertions
+- [X] T021 In `TEST/PetResourceTest.java`, make every new rejection test assert `verify(..., never()).findById(anyInt())` on the owner and/or pet repository, so the date check is proven to run before any lookup (FR-004)
+- [X] T022 In `TEST/PetResourceTest.java`, add `shouldCreatePetWithoutBirthDateAsBefore` and `shouldUpdatePetWithoutBirthDateAsBefore` (FR-008)
+- [X] T023 In `WEB/PetResource.java`, narrow the `@ExceptionHandler` so it renders only the future-birth-date 400 and rethrows any other `ResponseStatusException` to Spring's default resolution
+- [X] T024 Remove conversational text from `analysis.md` so it contains only the report
+
+---
+
 ## Dependencies & Execution Order
 
 ### Phase Dependencies

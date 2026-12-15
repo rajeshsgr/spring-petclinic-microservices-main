@@ -98,9 +98,22 @@ class PetResource {
         }
     }
 
+    /**
+     * Renders only the future-birth-date rejection as a {@link ProblemDetail} so its message reaches the
+     * caller. Any other {@link ResponseStatusException} is rethrown unchanged, which lets Spring continue
+     * with its normal exception resolution as if this handler did not match.
+     */
     @ExceptionHandler(ResponseStatusException.class)
-    ProblemDetail handleResponseStatusException(ResponseStatusException ex) {
+    ProblemDetail handleFutureBirthDate(ResponseStatusException ex) {
+        if (!isFutureBirthDateRejection(ex)) {
+            throw ex;
+        }
         return ex.getBody();
+    }
+
+    private static boolean isFutureBirthDateRejection(ResponseStatusException ex) {
+        return ex.getStatusCode().value() == HttpStatus.BAD_REQUEST.value()
+            && BIRTH_DATE_IN_FUTURE_MESSAGE.equals(ex.getReason());
     }
 
     private Pet save(final Pet pet, final PetRequest petRequest) {

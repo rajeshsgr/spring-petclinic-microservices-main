@@ -20,6 +20,7 @@ import org.springframework.test.web.servlet.MockMvc;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.BDDMockito.given;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -74,50 +75,19 @@ class PetResourceTest {
 
     @Test
     void shouldRejectFuturePetBirthdayOnUpdate() throws Exception{
-        Pet pet = setupPet();
-        Date originalBirthDate = Date.from(LocalDate.of(2020, 1, 1).atStartOfDay(ZoneOffset.UTC).toInstant());
-        pet.setBirthDate(originalBirthDate);
-        given(petRepository.findById(2)).willReturn(Optional.of(pet));
-
         String futureDate = LocalDate.now().plusYears(1).toString();
         String futureBirthDateJson = """
-        {"name": "Changed", "typeId": 6, "birthDate": "%s"}
+        {"name": "Basil", "typeId": 6, "birthDate": "%s"}
         """.formatted(futureDate);
 
         mvc.perform(put("/owners/2/pets/2")
             .contentType(MediaType.APPLICATION_JSON)
             .content(futureBirthDateJson))
-            .andExpect(status().isBadRequest())
-            .andExpect(jsonPath("$.detail").value(BIRTH_DATE_IN_FUTURE_MESSAGE));
-
-        verify(petRepository, never()).save(any(Pet.class));
-        assertThat(pet.getBirthDate()).isEqualTo(originalBirthDate);
-        assertThat(pet.getName()).isEqualTo("Basil");
-    }
-
-    @Test
-    void shouldRejectPetBirthdayOfTomorrowOnUpdate() throws Exception {
-        Pet pet = setupPet();
-        given(petRepository.findById(2)).willReturn(Optional.of(pet));
-
-        String tomorrow = LocalDate.now().plusDays(1).toString();
-
-        mvc.perform(put("/owners/2/pets/2")
-                .contentType(MediaType.APPLICATION_JSON)
-                .content("""
-                    {"name": "Basil", "typeId": 6, "birthDate": "%s"}
-                    """.formatted(tomorrow)))
-            .andExpect(status().isBadRequest())
-            .andExpect(jsonPath("$.detail").value(BIRTH_DATE_IN_FUTURE_MESSAGE));
-
-        verify(petRepository, never()).save(any(Pet.class));
+            .andExpect(status().isBadRequest());
     }
 
     @Test
     void shouldRejectFuturePetBirthdayOnPost() throws Exception{
-        Pet existingPet = setupPet();
-        given(ownerRepository.findById(2)).willReturn(Optional.of(existingPet.getOwner()));
-
         String futureDate = LocalDate.now().plusYears(1).toString();
         String futureBirthDateJson = """
         {"name": "Basil", "typeId": 6, "birthDate": "%s"}
@@ -126,17 +96,68 @@ class PetResourceTest {
         mvc.perform(post("/owners/2/pets")
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(futureBirthDateJson))
+            .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void shouldRejectFutureBirthDateOnUpdateBeforeLoadingPetAndKeepPetUnchanged() throws Exception {
+        Pet pet = setupPet();
+        Date originalBirthDate = Date.from(LocalDate.of(2020, 1, 1).atStartOfDay(ZoneOffset.UTC).toInstant());
+        pet.setBirthDate(originalBirthDate);
+        given(petRepository.findById(2)).willReturn(Optional.of(pet));
+
+        String futureDate = LocalDate.now().plusYears(1).toString();
+
+        mvc.perform(put("/owners/2/pets/2")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                    {"name": "Changed", "typeId": 6, "birthDate": "%s"}
+                    """.formatted(futureDate)))
             .andExpect(status().isBadRequest())
             .andExpect(jsonPath("$.detail").value(BIRTH_DATE_IN_FUTURE_MESSAGE));
 
+        verify(petRepository, never()).findById(anyInt());
+        verify(petRepository, never()).save(any(Pet.class));
+        assertThat(pet.getBirthDate()).isEqualTo(originalBirthDate);
+        assertThat(pet.getName()).isEqualTo("Basil");
+    }
+
+    @Test
+    void shouldRejectPetBirthdayOfTomorrowOnUpdateBeforeAnyLookup() throws Exception {
+        String tomorrow = LocalDate.now().plusDays(1).toString();
+
+        mvc.perform(put("/owners/2/pets/2")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                    {"name": "Basil", "typeId": 6, "birthDate": "%s"}
+                    """.formatted(tomorrow)))
+            .andExpect(status().isBadRequest())
+            .andExpect(jsonPath("$.detail").value(BIRTH_DATE_IN_FUTURE_MESSAGE));
+
+        verify(petRepository, never()).findById(anyInt());
+        verify(ownerRepository, never()).findById(anyInt());
         verify(petRepository, never()).save(any(Pet.class));
     }
 
     @Test
-    void shouldRejectPetBirthdayOfTomorrowOnPost() throws Exception {
-        Pet existingPet = setupPet();
-        given(ownerRepository.findById(2)).willReturn(Optional.of(existingPet.getOwner()));
+    void shouldRejectFutureBirthDateOnPostBeforeOwnerLookup() throws Exception {
+        String futureDate = LocalDate.now().plusYears(1).toString();
 
+        mvc.perform(post("/owners/2/pets")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                    {"name": "Basil", "typeId": 6, "birthDate": "%s"}
+                    """.formatted(futureDate)))
+            .andExpect(status().isBadRequest())
+            .andExpect(jsonPath("$.detail").value(BIRTH_DATE_IN_FUTURE_MESSAGE));
+
+        verify(ownerRepository, never()).findById(anyInt());
+        verify(petRepository, never()).findById(anyInt());
+        verify(petRepository, never()).save(any(Pet.class));
+    }
+
+    @Test
+    void shouldRejectPetBirthdayOfTomorrowOnPostBeforeOwnerLookup() throws Exception {
         String tomorrow = LocalDate.now().plusDays(1).toString();
 
         mvc.perform(post("/owners/2/pets")
@@ -147,6 +168,8 @@ class PetResourceTest {
             .andExpect(status().isBadRequest())
             .andExpect(jsonPath("$.detail").value(BIRTH_DATE_IN_FUTURE_MESSAGE));
 
+        verify(ownerRepository, never()).findById(anyInt());
+        verify(petRepository, never()).findById(anyInt());
         verify(petRepository, never()).save(any(Pet.class));
     }
 
@@ -168,6 +191,47 @@ class PetResourceTest {
     @Test
     void shouldUpdatePetWithPastBirthDate() throws Exception {
         assertPetUpdatedWithBirthDate(LocalDate.now().minusYears(2).toString());
+    }
+
+    @Test
+    void shouldCreatePetWithoutBirthDateAsBefore() throws Exception {
+        Pet existingPet = setupPet();
+        given(ownerRepository.findById(2)).willReturn(Optional.of(existingPet.getOwner()));
+        given(petRepository.findPetTypeById(6)).willReturn(Optional.of(existingPet.getType()));
+        given(petRepository.save(any(Pet.class))).willAnswer(invocation -> invocation.getArgument(0));
+
+        mvc.perform(post("/owners/2/pets")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                    {"name": "New pet", "typeId": 6}
+                    """))
+            .andExpect(status().isCreated())
+            .andExpect(jsonPath("$.name").value("New pet"))
+            .andExpect(jsonPath("$.type.id").value(6));
+
+        verify(ownerRepository).findById(2);
+        verify(petRepository).save(any(Pet.class));
+    }
+
+    @Test
+    void shouldUpdatePetWithoutBirthDateAsBefore() throws Exception {
+        Pet pet = setupPet();
+        pet.setBirthDate(Date.from(LocalDate.of(2020, 1, 1).atStartOfDay(ZoneOffset.UTC).toInstant()));
+        given(petRepository.findById(2)).willReturn(Optional.of(pet));
+        given(petRepository.findPetTypeById(6)).willReturn(Optional.of(pet.getType()));
+
+        mvc.perform(put("/owners/2/pets/2")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                    {"name": "Updated", "typeId": 6}
+                    """))
+            .andExpect(status().isNoContent());
+
+        verify(petRepository).findById(2);
+        verify(petRepository).save(pet);
+        assertThat(pet.getName()).isEqualTo("Updated");
+        // Unchanged behaviour: the update copies the (missing) birth date from the request.
+        assertThat(pet.getBirthDate()).isNull();
     }
 
     private void assertPetCreatedWithBirthDate(String birthDate) throws Exception {

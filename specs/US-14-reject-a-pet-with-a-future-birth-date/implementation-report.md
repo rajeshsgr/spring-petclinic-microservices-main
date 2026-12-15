@@ -2,11 +2,18 @@
 
 ## Verdict
 
-Ready with caveats: all code and test tasks are written and the module compiles, but no tests were run in this session (as instructed), so the new behaviour and the regression suite are unverified.
+Ready with caveats: all code and test tasks and all review fixes are written and the module compiles, but no tests were run (review item 1, `./mvnw -B verify`, was **not** done because this run's instructions forbid running tests), so the behaviour and the regression suite are unverified.
 
 ## What was built
 
-`PetResource` (customers-service) now has one private check, `checkBirthDateNotInFuture`. It is the first statement of both `processCreationForm` (POST `/owners/{ownerId}/pets`) and `processUpdateForm` (PUT `/owners/*/pets/{petId}`), so it runs before any repository call. It reads the submitted `birthDate` as a UTC calendar date and compares it with `LocalDate.now()`. If the date is later than today, it throws `ResponseStatusException(400, "Birth date cannot be in the future")`. A null birth date is skipped. A controller-local `@ExceptionHandler(ResponseStatusException.class)` returns `ex.getBody()` as a `ProblemDetail`, so the message appears in the response as `detail`. The instant-based `@PastOrPresent` annotation and its import were removed from `PetRequest.birthDate`. In `PetResourceTest`, the two existing future-date tests now also check the message and that nothing was saved, and six new tests cover tomorrow, today and a past date.
+`PetResource` (customers-service) has one private check, `checkBirthDateNotInFuture`. It is the first statement of both `processCreationForm` (POST `/owners/{ownerId}/pets`) and `processUpdateForm` (PUT `/owners/*/pets/{petId}`), so it runs before any repository call. It reads the submitted `birthDate` as a UTC calendar date and compares it with `LocalDate.now()`. If the date is later than today, it throws `ResponseStatusException(400, "Birth date cannot be in the future")`. A null birth date is skipped. `@PastOrPresent` was removed from `PetRequest.birthDate`.
+
+Review fixes in this round:
+- The controller-local `@ExceptionHandler` (`handleFutureBirthDate`) is now narrowed. It returns a `ProblemDetail` only for a 400 whose reason is exactly the birth-date message. Any other `ResponseStatusException` is rethrown unchanged, which Spring documents as continuing normal exception resolution.
+- The two original tests, `shouldRejectFuturePetBirthdayOnPost` and `shouldRejectFuturePetBirthdayOnUpdate`, are back to their exact `main` versions. Compared with `main`, the test file now only has added lines.
+- The stronger assertions now live in new tests. Every new rejection test checks `verify(..., never()).findById(anyInt())` on the owner and/or pet repository.
+- Two new tests cover a missing birth date (FR-008).
+- `analysis.md` no longer contains the conversational opening and closing lines.
 
 ## Coverage
 
@@ -16,76 +23,86 @@ Paths: `WEB` = `spring-petclinic-customers-service/src/main/java/org/springframe
 
 | Task | Status | Files / tests |
 |---|---|---|
-| T001 Baseline `verify` run | **Not done** (running tests was out of scope for this run) | — |
+| T001 Baseline `verify` run | **Not done** (tests not run) | — |
 | T002 Remove `@PastOrPresent` | Done | `WEB/PetRequest.java` |
-| T003 Constant + `checkBirthDateNotInFuture` | Done | `WEB/PetResource.java` (`BIRTH_DATE_IN_FUTURE_MESSAGE`, `checkBirthDateNotInFuture`) |
-| T004 Controller-local `@ExceptionHandler` → `ProblemDetail` | Done | `WEB/PetResource.java` (`handleResponseStatusException`) |
-| T005 Strengthen `shouldRejectFuturePetBirthdayOnPost` | Done | `TEST/PetResourceTest.java` |
-| T006 Add `shouldRejectPetBirthdayOfTomorrowOnPost` | Done | `TEST/PetResourceTest.java` |
-| T007 Call check first in `processCreationForm` | Done | `WEB/PetResource.java` |
+| T003 Constant + `checkBirthDateNotInFuture` | Done | `WEB/PetResource.java` |
+| T004 Controller-local `@ExceptionHandler` → `ProblemDetail` | Done, narrowed by T023 | `WEB/PetResource.java` (`handleFutureBirthDate`, `isFutureBirthDateRejection`) |
+| T005 Stronger POST future-date test | Done as a **new** test (original kept unchanged, T020) | `shouldRejectFutureBirthDateOnPostBeforeOwnerLookup` |
+| T006 Tomorrow on POST | Done | `shouldRejectPetBirthdayOfTomorrowOnPostBeforeOwnerLookup` |
+| T007 Check first in `processCreationForm` | Done | `WEB/PetResource.java` |
 | T008 Run `PetResourceTest` (US1) | **Not done** (tests not run) | — |
-| T009 Strengthen `shouldRejectFuturePetBirthdayOnUpdate` (pre-set 2020-01-01, unchanged birth date and name) | Done | `TEST/PetResourceTest.java` |
-| T010 Add `shouldRejectPetBirthdayOfTomorrowOnUpdate` | Done | `TEST/PetResourceTest.java` |
-| T011 Call check first in `processUpdateForm` | Done | `WEB/PetResource.java` |
+| T009 Stronger PUT future-date test (pet unchanged) | Done as a **new** test (original kept unchanged, T020) | `shouldRejectFutureBirthDateOnUpdateBeforeLoadingPetAndKeepPetUnchanged` |
+| T010 Tomorrow on PUT | Done | `shouldRejectPetBirthdayOfTomorrowOnUpdateBeforeAnyLookup` |
+| T011 Check first in `processUpdateForm` | Done | `WEB/PetResource.java` |
 | T012 Run `PetResourceTest` (US2) | **Not done** (tests not run) | — |
-| T013 `shouldCreatePetWithTodayBirthDate` | Done | `TEST/PetResourceTest.java` (uses helper `assertPetCreatedWithBirthDate`) |
-| T014 `shouldCreatePetWithPastBirthDate` | Done | `TEST/PetResourceTest.java` (helper as above; `shouldCreatePetWithoutBodyId` unchanged) |
-| T015 `shouldUpdatePetWithTodayBirthDate`, `shouldUpdatePetWithPastBirthDate` | Done | `TEST/PetResourceTest.java` (uses helper `assertPetUpdatedWithBirthDate`; existing update/404 tests unchanged) |
+| T013 Create with today | Done | `shouldCreatePetWithTodayBirthDate` |
+| T014 Create with past date | Done | `shouldCreatePetWithPastBirthDate` |
+| T015 Update with today / past | Done | `shouldUpdatePetWithTodayBirthDate`, `shouldUpdatePetWithPastBirthDate` |
 | T016 Run `PetResourceTest` (US3 + existing) | **Not done** (tests not run) | — |
-| T017 Review imports / single message / 404 untouched | Done | Checked by reading the code, a `grep` for `PastOrPresent` in `spring-petclinic-customers-service/src` (no matches) and a successful compile |
-| T018 Full `verify` gate | **Not done** (tests not run) | — |
-| T019 `git status` shows only expected files | Done | `PetRequest.java`, `PetResource.java`, `PetResourceTest.java` modified, plus `tasks.md` and this report under `specs/` |
+| T017 Review imports / single message / 404 untouched | Done | Read the code; `grep -rn PastOrPresent spring-petclinic-customers-service/src` → no matches |
+| T018 Full `verify` gate | **Not done** (tests not run; this is also review item 1) | — |
+| T019 `git status` shows only expected files | Done | `PetResource.java`, `PetResourceTest.java`, `analysis.md`, `tasks.md` modified in this round, plus this report. `PetRequest.java` was changed in the earlier commit. |
+| T020 Restore original future-date tests; add new ones | Done | `git diff main` on `PetResourceTest.java` shows no removed lines |
+| T021 `never().findById(anyInt())` in rejection tests | Done | the four new rejection tests above |
+| T022 Missing-birth-date tests (FR-008) | Done | `shouldCreatePetWithoutBirthDateAsBefore`, `shouldUpdatePetWithoutBirthDateAsBefore` |
+| T023 Narrow the exception handler | Done | `WEB/PetResource.java` |
+| T024 Remove chat text from `analysis.md` | Done | `analysis.md` |
 
 ### Acceptance criteria and requirements (spec.md)
 
-| Criterion | Implemented in | Test(s) (written, not run) |
+All tests below were written but **not run**.
+
+| Criterion | Implemented in | Test(s) |
 |---|---|---|
-| US1-1 Create with future date → 400 + message | `PetResource.checkBirthDateNotInFuture`, `processCreationForm`, `handleResponseStatusException` | `shouldRejectFuturePetBirthdayOnPost`, `shouldRejectPetBirthdayOfTomorrowOnPost` |
-| US1-2 Nothing stored on rejected create | check runs before `ownerRepository.findById` / `save` | same tests: `verify(petRepository, never()).save(any(Pet.class))` |
-| US2-1 Update with future date → 400 + message | `processUpdateForm` calls the same check | `shouldRejectFuturePetBirthdayOnUpdate`, `shouldRejectPetBirthdayOfTomorrowOnUpdate` |
-| US2-2 Pet unchanged on rejected update | check runs before `findPetById` / `save` | `shouldRejectFuturePetBirthdayOnUpdate` (never save; birth date 2020-01-01 and name "Basil" unchanged) |
-| US3-1 Create with today → created as before | `isAfter` (strict) accepts today; `@PastOrPresent` removed | `shouldCreatePetWithTodayBirthDate` |
-| US3-2 Create with past date → created as before | — | `shouldCreatePetWithPastBirthDate`, existing `shouldCreatePetWithoutBodyId` |
-| US3-3 Update with today/past → updated as before | — | `shouldUpdatePetWithTodayBirthDate`, `shouldUpdatePetWithPastBirthDate`, existing `shouldUpdatePetUsingPathIdWithoutBodyId` |
+| US1-1 Create with future date → 400 + message | `checkBirthDateNotInFuture`, `processCreationForm`, `handleFutureBirthDate` | `shouldRejectFuturePetBirthdayOnPost` (original, 400 only), `shouldRejectFutureBirthDateOnPostBeforeOwnerLookup`, `shouldRejectPetBirthdayOfTomorrowOnPostBeforeOwnerLookup` (`$.detail`) |
+| US1-2 Nothing stored on rejected create | check runs before `ownerRepository.findById` / `save` | new POST tests: `never().findById(anyInt())` on both repositories, `never().save(...)` |
+| US2-1 Update with future date → 400 + message | `processUpdateForm` calls the same check | `shouldRejectFuturePetBirthdayOnUpdate` (original), `shouldRejectFutureBirthDateOnUpdateBeforeLoadingPetAndKeepPetUnchanged`, `shouldRejectPetBirthdayOfTomorrowOnUpdateBeforeAnyLookup` |
+| US2-2 Pet unchanged on rejected update | check runs before `findPetById` / `save` | `…BeforeLoadingPetAndKeepPetUnchanged`: `never().findById`, `never().save`, birth date 2020-01-01 and name "Basil" unchanged |
+| US3-1 Create with today | strict `isAfter` | `shouldCreatePetWithTodayBirthDate` |
+| US3-2 Create with past date | — | `shouldCreatePetWithPastBirthDate`, existing `shouldCreatePetWithoutBodyId` |
+| US3-3 Update with today / past | — | `shouldUpdatePetWithTodayBirthDate`, `shouldUpdatePetWithPastBirthDate`, existing `shouldUpdatePetUsingPathIdWithoutBodyId` |
 | FR-001 / FR-002 | check in both handlers | as US1-1 / US2-1 |
-| FR-003 400 + message in body | `ResponseStatusException` + `ProblemDetail` handler | `jsonPath("$.detail")` assertions |
-| FR-004 check before any save | first statement of both handlers | `never().save` assertions |
+| FR-003 400 + message in body | `ResponseStatusException` + narrowed `ProblemDetail` handler | `jsonPath("$.detail")` assertions |
+| FR-004 check before anything is looked up or saved | first statement of both handlers | `never().findById(anyInt())` + `never().save(...)` in the four new rejection tests |
 | FR-005 today accepted | `LocalDate.isAfter` | today tests |
 | FR-006 today/past unchanged | — | today/past tests + existing tests |
 | FR-007 single shared rule | one private method used by both handlers | — (by construction) |
-| FR-008 missing birth date unchanged | null is skipped in the check | **No test** (not in tasks.md; analysis finding E1) |
-| FR-009 today = server default zone | `LocalDate.now()` | — (zone not exercised by tests) |
+| FR-008 missing birth date unchanged | null is skipped by the check | `shouldCreatePetWithoutBirthDateAsBefore` (201, owner looked up, saved), `shouldUpdatePetWithoutBirthDateAsBefore` (204, saved, birth date becomes null as before) |
+| FR-009 today = server default zone | `LocalDate.now()` | — (zone not exercised) |
 | FR-010 tests in `PetResourceTest`, same style | `TEST/PetResourceTest.java` | all of the above |
-| FR-011 existing tests still pass | — | **Not verified** (tests not run) |
+| FR-011 existing tests still pass | — | **Not verified** (tests not run). Existing tests are textually unchanged. |
 | SC-001 / SC-002 / SC-003 | as above | as above, not run |
-| SC-004 | — | **Not verified**. Two existing tests were strengthened rather than kept unchanged, as tasks T005/T009 specify (analysis finding F1) |
+| SC-004 | existing tests unchanged; four scenarios covered | **Not verified** (tests not run) |
 
 ## Verification
 
-Command run from the repo root (`/Users/rajeshp/java-ws/.factory-worktrees/US-14`):
+Command run from the repo root (`/Users/rajeshp/java-ws/.factory-worktrees/US-14`) after all code changes:
 
 ```
 ./mvnw -q -DskipTests test-compile -pl spring-petclinic-customers-service -am
 ```
 
-Result: finished with exit code 0 and no output. Main and test sources of `spring-petclinic-customers-service` (and the modules it depends on) compile.
+Result: success, no compiler output, exit status 0 (the chained `&& echo COMPILE_OK` printed `COMPILE_OK`). Main and test sources of `spring-petclinic-customers-service` and the modules it depends on compile.
 
-I also ran `git status --short`. Only the three source files above were modified at that point, before `tasks.md` and this report were edited or written. `grep -rn PastOrPresent spring-petclinic-customers-service/src` returned no matches.
+Other checks:
+- `git diff main -- …/PetResourceTest.java | grep '^-'` showed only the file header line. No existing test line was removed or changed.
+- `grep -rn PastOrPresent spring-petclinic-customers-service/src` returned no matches.
+- `git status --short` lists only `analysis.md`, `tasks.md`, `PetResource.java` and `PetResourceTest.java` as modified (before this report was written).
 
 ## Not verified
 
-- **No tests were run** (per the run instructions). None of the new or strengthened tests have been executed, and it is unknown whether they or the existing customers-service tests pass. Tasks T001, T008, T012, T016 and T018 are left unchecked in tasks.md.
-- I did not confirm at runtime that the `@ExceptionHandler` returning `ProblemDetail` produces `application/problem+json` with `detail` set (this matches documented Spring behaviour, but no test or request was run). The tests assert `$.detail` but not the content type.
-- I did not confirm at runtime that Jackson parses `yyyy-MM-dd` at midnight UTC in this application (research R2), so that the UTC read-back returns the date the caller sent.
-- Not checked behind the API gateway or against a real database (HSQLDB/MySQL).
-- No null-birth-date regression test exists (FR-008), and none was added because no task asks for one.
+- **No tests were run.** Review item 1 asked for `./mvnw -B verify -pl spring-petclinic-customers-service -am` to pass, but this run's instructions say not to run tests, so it was not executed. Nobody knows yet whether the new tests, the original tests or the rest of the customers-service suite pass. T001, T008, T012, T016 and T018 remain unchecked.
+- The narrowed handler's rethrow path is not run by any test or request. Spring documents that rethrowing from an `@ExceptionHandler` hands the exception back to the remaining resolvers, but no test triggers a different `ResponseStatusException` in `PetResource`, because none exists today.
+- Not confirmed at runtime: the `ProblemDetail` response is `application/problem+json` with `detail` set. Tests assert `$.detail` but not the content type.
+- Not confirmed at runtime: Jackson parses `yyyy-MM-dd` at midnight UTC, so the UTC read-back returns the date the caller sent.
+- Not checked behind the API gateway, in the UI, or against a real database.
 
 ## Risks and assumptions
 
-- **Jackson time zone**: the check assumes `spring.jackson.time-zone` is not set (default UTC). If the external config repo sets it, the UTC read-back could be off by one day around midnight.
-- **Midnight flakiness**: tests use `LocalDate.now()`-relative dates. A run that crosses midnight could make a "today" or "tomorrow" test flaky.
-- **Handler scope**: `handleResponseStatusException` catches every `ResponseStatusException` thrown by `PetResource`. Today only the new check throws one (`ResourceNotFoundException` is a plain `RuntimeException` with `@ResponseStatus`), so 404s are unchanged. A `ResponseStatusException` added to this controller later would also be rendered as a `ProblemDetail`.
-- **Removal of `@PastOrPresent`**: future dates are now rejected only by the explicit check. Any other caller relying on bean validation of `PetRequest.birthDate` would no longer get it (`PetRequest` is package-private and used only by `PetResource`).
-- **Order of checks**: a future birth date now returns 400 even when the owner or pet does not exist. Before, an unknown owner or pet with a future date returned 400 from `@PastOrPresent` (when a validation provider was present). The contract documents the new behaviour. No test covers the unknown-owner case (analysis finding U1).
-- The unused `ownerRepository.findById(2)` stub in the strengthened POST tests is kept because the task asks for it. It is never called, since the check runs first.
-- No commit was made and no branch was changed.
+- **Handler matching by message**: the handler picks out the birth-date rejection by status 400 plus the exact reason `BIRTH_DATE_IN_FUTURE_MESSAGE`. A dedicated exception type would be more robust, but plan.md says "no new class", and the plan is kept unchanged. A future `ResponseStatusException` with the same status and message would also be rendered as a `ProblemDetail`. Any other one falls through to Spring's default handling.
+- **Jackson time zone**: the check assumes `spring.jackson.time-zone` is not set (default UTC). If external config sets it, the date could be read one day off around midnight.
+- **Midnight flakiness**: tests use dates relative to `LocalDate.now()`. A run that crosses midnight could make a today or tomorrow test flaky.
+- **Missing birth date on update**: `shouldUpdatePetWithoutBirthDateAsBefore` asserts that the stored birth date becomes `null`. This records the existing behaviour (`save` copies the request's birth date), which FR-008 says must not change. It is not a new design decision.
+- **Order of checks**: a future birth date returns 400 even when the owner or pet does not exist. The new POST tests leave the owner unstubbed, so the mock returns an empty `Optional`, and they still expect 400, which demonstrates this.
+- **`@PastOrPresent` removed**: future dates are rejected only by the explicit check. `PetRequest` is package-private and used only by `PetResource`.
+- No commit was made and no branch was created or switched.
