@@ -1,27 +1,41 @@
-import { computed, ref } from 'vue';
+import { ref } from 'vue';
 
-import { request, requireArray } from '../api/client.js';
-import { matchesQuery } from '../utils/matchesQuery.js';
+import { ApiError, request, requireArray } from '../api/client.js';
 import { useRequest } from '../utils/useRequest.js';
+
+const OWNERS_URL = '/api/customer/owners';
 
 export const OwnersPage = {
     setup() {
         const owners = ref([]);
         const query = ref('');
+        const submittedTerm = ref('');
+        const searchError = ref('');
         const state = useRequest(async ({ signal }) => {
-            owners.value = requireArray(await request('/api/customer/owners', { signal }), 'Owners could not be loaded.');
-        });
-        const filteredOwners = computed(() => {
-            const normalizedQuery = query.value.trim().toLowerCase();
-            if (!normalizedQuery) {
-                return owners.value;
+            searchError.value = '';
+            const term = submittedTerm.value;
+            const url = term ? `${OWNERS_URL}?lastName=${encodeURIComponent(term)}` : OWNERS_URL;
+            try {
+                owners.value = requireArray(await request(url, { signal }), 'Owners could not be loaded.');
+            } catch (error) {
+                if (error instanceof ApiError && error.status === 400) {
+                    searchError.value = 'Search term must be 30 characters or fewer.';
+                    return;
+                }
+                throw error;
             }
-            return owners.value.filter((owner) => matchesQuery(owner, normalizedQuery));
         });
+
+        function search() {
+            submittedTerm.value = query.value.trim();
+            state.reload();
+        }
 
         return {
             query,
-            filteredOwners,
+            owners,
+            searchError,
+            search,
             loading: state.loading,
             failed: state.failed,
             failure: state.failure
@@ -33,11 +47,13 @@ export const OwnersPage = {
             <load-failure v-else-if="failed" :error="failure" resource="Owner data"></load-failure>
             <div v-else>
                 <h2>Owners</h2>
-                <form class="mb-4" style="max-width: 20em; margin-top: 2em;" @submit.prevent>
+                <form class="mb-4" style="max-width: 20em; margin-top: 2em;" @submit.prevent="search">
                     <div class="mb-3">
                         <label for="owner-query">Last name</label>
-                        <input id="owner-query" v-model="query" class="form-control" name="query">
+                        <input id="owner-query" v-model="query" class="form-control" name="query" maxlength="30">
+                        <div v-if="searchError" class="text-danger">{{ searchError }}</div>
                     </div>
+                    <button type="submit" class="btn btn-primary">Search</button>
                 </form>
                 <table class="table table-striped">
                     <thead>
@@ -50,7 +66,10 @@ export const OwnersPage = {
                         </tr>
                     </thead>
                     <tbody>
-                        <tr v-for="owner in filteredOwners" :key="owner.id">
+                        <tr v-if="owners.length === 0">
+                            <td colspan="5">No owners found</td>
+                        </tr>
+                        <tr v-for="owner in owners" :key="owner.id">
                             <td>
                                 <router-link :to="'/owners/details/' + owner.id">
                                     {{ owner.firstName }} {{ owner.lastName }}
