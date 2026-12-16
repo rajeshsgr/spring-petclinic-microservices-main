@@ -43,6 +43,9 @@ class PetResource {
     private static final Logger log = LoggerFactory.getLogger(PetResource.class);
 
     static final String BIRTH_DATE_IN_FUTURE_MESSAGE = "Birth date cannot be in the future";
+    static final String PET_NAME_BLANK_MESSAGE = "Pet name must not be blank";
+    static final String PET_NAME_TOO_LONG_MESSAGE = "Pet name must be at most 30 characters";
+    static final int MAX_PET_NAME_LENGTH = 30;
 
     private final PetRepository petRepository;
     private final OwnerRepository ownerRepository;
@@ -63,6 +66,7 @@ class PetResource {
         @RequestBody @Valid PetRequest petRequest,
         @PathVariable("ownerId") @Min(1) int ownerId) {
 
+        checkPetName(petRequest);
         checkBirthDateNotInFuture(petRequest);
 
         Owner owner = ownerRepository.findById(ownerId)
@@ -77,9 +81,46 @@ class PetResource {
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void processUpdateForm(@Valid @RequestBody PetRequest petRequest,
                                   @PathVariable("petId") @Min(1) int petId) {
+        checkPetName(petRequest);
         checkBirthDateNotInFuture(petRequest);
         Pet pet = findPetById(petId);
         save(pet, petRequest);
+    }
+
+    /**
+     * Rejects an invalid pet name. Rules are applied in this order: a missing, null, empty or
+     * whitespace-only name is reported as blank first; otherwise a name longer than
+     * {@value #MAX_PET_NAME_LENGTH} characters, counted on the untrimmed value exactly as submitted,
+     * is reported as too long. Called before any repository access, so a refused request saves
+     * nothing. The name itself is never trimmed or otherwise modified.
+     */
+    private void checkPetName(PetRequest petRequest) {
+        String name = petRequest.name();
+        if (name == null || name.isBlank()) {
+            throw new InvalidPetNameException(PET_NAME_BLANK_MESSAGE);
+        }
+        if (name.length() > MAX_PET_NAME_LENGTH) {
+            throw new InvalidPetNameException(PET_NAME_TOO_LONG_MESSAGE);
+        }
+    }
+
+    /**
+     * Renders an invalid-pet-name rejection as an {@code application/problem+json} 400 whose
+     * {@code detail} is the message. The handler is bound to its own exception type, so no other
+     * exception is affected.
+     */
+    @ExceptionHandler(InvalidPetNameException.class)
+    ProblemDetail handleInvalidPetName(InvalidPetNameException ex) {
+        return ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, ex.getMessage());
+    }
+
+    /**
+     * Thrown only by {@link #checkPetName(PetRequest)}; private to this controller.
+     */
+    private static final class InvalidPetNameException extends RuntimeException {
+        InvalidPetNameException(String message) {
+            super(message);
+        }
     }
 
     /**
