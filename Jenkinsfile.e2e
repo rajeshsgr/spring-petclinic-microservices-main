@@ -1,0 +1,50 @@
+// UI tests for PetClinic. Create a Jenkins Pipeline job from this file (Pipeline script from SCM,
+// branch develop, script path Jenkinsfile.e2e) and trigger it after the develop deploy finishes.
+// It posts the result and screenshots to Loom, which attaches them to the Jira story.
+pipeline {
+  agent {
+    docker {
+      image 'mcr.microsoft.com/playwright:v1.49.1-jammy'   // keep in step with @playwright/test in e2e/package.json
+      args  '--add-host=host.docker.internal:host-gateway'
+    }
+  }
+  environment {
+    // The api-gateway of the deployed develop stack, as seen from this container.
+    BASE_URL          = 'http://host.docker.internal:8085'
+    LOOM_URL          = 'http://host.docker.internal:8000'
+    FACTORY_API_TOKEN = credentials('factory-token')
+    CI                = '1'
+  }
+  options { timeout(time: 20, unit: 'MINUTES') }
+  stages {
+    stage('Install') {
+      steps { dir('e2e') { sh 'npm ci || npm install' } }
+    }
+    stage('UI tests') {
+      steps {
+        dir('e2e') {
+          // The build is marked failed if a test fails, but the post step below still sends the result to Loom.
+          catchError(buildResult: 'FAILURE', stageResult: 'FAILURE') {
+            sh 'PLAYWRIGHT_JSON_OUTPUT_NAME=results.json npx playwright test --reporter=json'
+          }
+        }
+      }
+    }
+  }
+  post {
+    always {
+      dir('e2e') {
+        script {
+          // Story keys found in the commit messages since the last good build, for example "US-14 Reject a pet ...".
+          env.STORIES = sh(returnStdout: true, script: '''
+            RANGE=""
+            [ -n "$GIT_PREVIOUS_SUCCESSFUL_COMMIT" ] && RANGE="$GIT_PREVIOUS_SUCCESSFUL_COMMIT..HEAD" || RANGE="-n 20"
+            git log --format=%s $RANGE 2>/dev/null | grep -oE '[A-Z][A-Z0-9]+-[0-9]+' | sort -u | paste -sd, - || true
+          ''').trim()
+        }
+        sh 'node scripts/post-results.mjs || true'
+        archiveArtifacts artifacts: 'test-results/**,results.json', allowEmptyArchive: true
+      }
+    }
+  }
+}
