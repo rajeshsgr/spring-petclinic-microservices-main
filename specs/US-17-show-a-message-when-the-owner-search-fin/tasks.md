@@ -41,8 +41,8 @@ description: "Task list for US-17 Show a message when the owner search finds nob
 
 **⚠️ CRITICAL**: No user story work can begin until this phase is complete
 
-- [ ] T003 Add the new component-local flag per `data-model.md` → `Owner search state.searchPerformed` in `setup()` of `spring-petclinic-api-gateway/src/main/resources/static/scripts/pages/OwnersPage.js`: declare `const searchPerformed = ref(false);` next to the existing refs, and in `search()` set `searchPerformed.value = true;` before `state.reload()` (research.md R1). Do not set it in the `useRequest` loader or on mount, and never reset it to `false`
-- [ ] T004 Create the Playwright spec skeleton `e2e/tests/owner-search-empty-message.spec.ts` with `import { test, expect } from '@playwright/test';`, a `test.describe('US-17 owner search empty-result message', …)` block, and a `beforeEach` that does `page.goto('/owners')` and waits for `page.getByLabel('Last name')` to be visible. Follow `e2e/README.md` and `contracts/owners-page-ui.md` locators (`getByLabel`, `getByRole`, `getByText`), no CSS chains, no `waitForTimeout`, read-only against sample data
+- [X] T003 Add the new component-local flag per `data-model.md` → `Owner search state.searchPerformed` in `setup()` of `spring-petclinic-api-gateway/src/main/resources/static/scripts/pages/OwnersPage.js`: declare `const searchPerformed = ref(false);` next to the existing refs, and in `search()` set `searchPerformed.value = true;` before `state.reload()` (research.md R1). Do not set it in the `useRequest` loader or on mount, and never reset it to `false`
+- [X] T004 Create the Playwright spec skeleton `e2e/tests/owner-search-empty-message.spec.ts` with `import { test, expect } from '@playwright/test';`, a `test.describe('US-17 owner search empty-result message', …)` block, and a `beforeEach` that does `page.goto('/owners')` and waits for `page.getByLabel('Last name')` to be visible. Follow `e2e/README.md` and `contracts/owners-page-ui.md` locators (`getByLabel`, `getByRole`, `getByText`), no CSS chains, no `waitForTimeout`, read-only against sample data
 
 **Checkpoint**: Flag exists and is set by searches; test file exists. User story work can begin.
 
@@ -58,13 +58,13 @@ description: "Task list for US-17 Show a message when the owner search finds nob
 
 > Write these first and confirm the logic they describe before implementation.
 
-- [ ] T005 [US1] In `e2e/tests/owner-search-empty-message.spec.ts` add test "search with no match shows No owners found": fill `getByLabel('Last name')` with `Zzzzzz`, click `getByRole('button', { name: 'Search' })`, assert `getByText('No owners found', { exact: true })` is visible and `getByRole('link', { name: 'George Franklin' })` has count 0 (contract C3, SC-001)
-- [ ] T006 [US1] In `e2e/tests/owner-search-empty-message.spec.ts` add test "a second no-match search still shows the message": search `Zzzzzz`, assert message visible, then search `Qqqqqq`, assert message is visible again after it finishes (spec US1 scenario 2)
+- [X] T005 [US1] In `e2e/tests/owner-search-empty-message.spec.ts` add test "search with no match shows No owners found": fill `getByLabel('Last name')` with `Zzzzzz`, click `getByRole('button', { name: 'Search' })`, assert `getByText('No owners found', { exact: true })` is visible and `getByRole('link', { name: 'George Franklin' })` has count 0 (contract C3, SC-001)
+- [X] T006 [US1] In `e2e/tests/owner-search-empty-message.spec.ts` add test "a second no-match search still shows the message": search `Zzzzzz`, assert message visible, then search `Qqqqqq`, assert message is visible again after it finishes (spec US1 scenario 2)
 
 ### Implementation for User Story 1
 
-- [ ] T007 [US1] In `spring-petclinic-api-gateway/src/main/resources/static/scripts/pages/OwnersPage.js` import `computed` from `'vue'` and add the derived value per `data-model.md` → `Owner search state.showNoOwnersMessage` (built from `Owner search state.searchPerformed`, `Owner search state.loading`, `Owner search state.failed`, `Owner search state.searchError` and `Owner search state.owners`; research.md R2). Return `showNoOwnersMessage` from `setup()`
-- [ ] T008 [US1] In the template of `spring-petclinic-api-gateway/src/main/resources/static/scripts/pages/OwnersPage.js` change only the `v-if` of the existing `<tr><td colspan="5">No owners found</td></tr>` row from `owners.length === 0` to `showNoOwnersMessage`. Keep the row's position and its exact text per `data-model.md` → Validation rules (message text) (research.md R4)
+- [X] T007 [US1] In `spring-petclinic-api-gateway/src/main/resources/static/scripts/pages/OwnersPage.js` import `computed` from `'vue'` and add the derived value per `data-model.md` → `Owner search state.showNoOwnersMessage` (built from `Owner search state.searchPerformed`, `Owner search state.loading`, `Owner search state.failed`, `Owner search state.searchError` and `Owner search state.owners`; research.md R2). Return `showNoOwnersMessage` from `setup()`
+- [X] T008 [US1] In the template of `spring-petclinic-api-gateway/src/main/resources/static/scripts/pages/OwnersPage.js` change only the `v-if` of the existing `<tr><td colspan="5">No owners found</td></tr>` row from `owners.length === 0` to `showNoOwnersMessage`. Keep the row's position and its exact text per `data-model.md` → Validation rules (message text) (research.md R4)
 
 **Checkpoint**: Searching `Zzzzzz` shows "No owners found". US1 is functional and testable on its own.
 
@@ -78,13 +78,13 @@ description: "Task list for US-17 Show a message when the owner search finds nob
 
 ### Tests for User Story 2
 
-- [ ] T009 [US2] In `e2e/tests/owner-search-empty-message.spec.ts` add test "matching search lists owner without message": search `Franklin`, wait for `getByRole('link', { name: 'George Franklin' })` to be visible, then assert `getByText('No owners found', { exact: true })` has count 0 (contract C4; research.md R6: anchor on a visible element before checking absence)
-- [ ] T010 [US2] In `e2e/tests/owner-search-empty-message.spec.ts` add test "clearing the search lists all owners without message": search `Zzzzzz`, assert message visible, then `fill('')` the Last name field and click Search, wait for the George Franklin link to be visible, assert message count 0 (contract C5, spec US2 scenario 2)
-- [ ] T011 [US2] In `e2e/tests/owner-search-empty-message.spec.ts` add test "matching search after a no-match search hides the message": search `Zzzzzz`, assert message visible, then search `Franklin`, wait for George Franklin link, assert message count 0 (spec US2 scenario 3)
+- [X] T009 [US2] In `e2e/tests/owner-search-empty-message.spec.ts` add test "matching search lists owner without message": search `Franklin`, wait for `getByRole('link', { name: 'George Franklin' })` to be visible, then assert `getByText('No owners found', { exact: true })` has count 0 (contract C4; research.md R6: anchor on a visible element before checking absence)
+- [X] T010 [US2] In `e2e/tests/owner-search-empty-message.spec.ts` add test "clearing the search lists all owners without message": search `Zzzzzz`, assert message visible, then `fill('')` the Last name field and click Search, wait for the George Franklin link to be visible, assert message count 0 (contract C5, spec US2 scenario 2)
+- [X] T011 [US2] In `e2e/tests/owner-search-empty-message.spec.ts` add test "matching search after a no-match search hides the message": search `Zzzzzz`, assert message visible, then search `Franklin`, wait for George Franklin link, assert message count 0 (spec US2 scenario 3)
 
 ### Implementation for User Story 2
 
-- [ ] T012 [US2] Review `spring-petclinic-api-gateway/src/main/resources/static/scripts/pages/OwnersPage.js` and confirm that the `showNoOwnersMessage` computed from T007 is false whenever `owners` is non-empty, and that `search()` still trims the term into `submittedTerm` and the loader still calls `OWNERS_URL` without `lastName` for an empty term, so a whitespace-only search behaves like a cleared one (FR-002, FR-004, FR-007; `data-model.md` → `Owner search state.submittedTerm`). Make no further code change unless this check fails
+- [X] T012 [US2] Review `spring-petclinic-api-gateway/src/main/resources/static/scripts/pages/OwnersPage.js` and confirm that the `showNoOwnersMessage` computed from T007 is false whenever `owners` is non-empty, and that `search()` still trims the term into `submittedTerm` and the loader still calls `OWNERS_URL` without `lastName` for an empty term, so a whitespace-only search behaves like a cleared one (FR-002, FR-004, FR-007; `data-model.md` → `Owner search state.submittedTerm`). Make no further code change unless this check fails
 
 **Checkpoint**: US1 and US2 both work; the message never appears next to real results.
 
@@ -98,12 +98,12 @@ description: "Task list for US-17 Show a message when the owner search finds nob
 
 ### Tests for User Story 3
 
-- [ ] T013 [US3] In `e2e/tests/owner-search-empty-message.spec.ts` add test "first load shows no message": after the `beforeEach` navigation, wait for `getByRole('link', { name: 'George Franklin' })` to be visible, then assert `getByText('No owners found', { exact: true })` has count 0 (contract C1)
-- [ ] T014 [US3] In `e2e/tests/owner-search-empty-message.spec.ts` add test "returning to the page resets the state": search `Zzzzzz`, assert message visible, navigate to Home (`getByRole('link', { name: 'Home' })` or `page.goto('/')`), then back via `page.goto('/owners')`, wait for the George Franklin link, assert message count 0 (contract C9)
+- [X] T013 [US3] In `e2e/tests/owner-search-empty-message.spec.ts` add test "first load shows no message": after the `beforeEach` navigation, wait for `getByRole('link', { name: 'George Franklin' })` to be visible, then assert `getByText('No owners found', { exact: true })` has count 0 (contract C1)
+- [X] T014 [US3] In `e2e/tests/owner-search-empty-message.spec.ts` add test "returning to the page resets the state": search `Zzzzzz`, assert message visible, navigate to Home (`getByRole('link', { name: 'Home' })` or `page.goto('/')`), then back via `page.goto('/owners')`, wait for the George Franklin link, assert message count 0 (contract C9)
 
 ### Implementation for User Story 3
 
-- [ ] T015 [US3] Review `spring-petclinic-api-gateway/src/main/resources/static/scripts/pages/OwnersPage.js` and confirm the initial load runs through `useRequest`'s mount path and never calls `search()`, so `data-model.md` → `Owner search state.searchPerformed` stays `false` on first load and on every new visit (component re-created per route entry; research.md R1, FR-003). Make no further code change unless this check fails
+- [X] T015 [US3] Review `spring-petclinic-api-gateway/src/main/resources/static/scripts/pages/OwnersPage.js` and confirm the initial load runs through `useRequest`'s mount path and never calls `search()`, so `data-model.md` → `Owner search state.searchPerformed` stays `false` on first load and on every new visit (component re-created per route entry; research.md R1, FR-003). Make no further code change unless this check fails
 
 **Checkpoint**: All three user stories work independently.
 
@@ -113,10 +113,10 @@ description: "Task list for US-17 Show a message when the owner search finds nob
 
 **Purpose**: Edge cases, scope checks and the build gate.
 
-- [ ] T016 Review the edge cases in `spring-petclinic-api-gateway/src/main/resources/static/scripts/pages/OwnersPage.js` against `contracts/owners-page-ui.md` C2, C7 and C8: message hidden while loading (`data-model.md` → `Owner search state.loading`), on a 400 (`data-model.md` → `Owner search state.searchError`; `owners` must not be cleared on 400, research.md R3) and on request failure (`data-model.md` → `Owner search state.failed`); validation message and `<load-failure>` stay unchanged (FR-005, FR-006)
+- [X] T016 Review the edge cases in `spring-petclinic-api-gateway/src/main/resources/static/scripts/pages/OwnersPage.js` against `contracts/owners-page-ui.md` C2, C7 and C8: message hidden while loading (`data-model.md` → `Owner search state.loading`), on a 400 (`data-model.md` → `Owner search state.searchError`; `owners` must not be cleared on 400, research.md R3) and on request failure (`data-model.md` → `Owner search state.failed`); validation message and `<load-failure>` stay unchanged (FR-005, FR-006)
 - [ ] T017 [P] Run `npx playwright test --list` in `e2e/` and confirm `owner-search-empty-message.spec.ts` lists all 7 tests with no compile errors (quickstart.md §2)
 - [ ] T018 Run `./mvnw -B verify -pl spring-petclinic-api-gateway -am` from the repo root and confirm `BUILD SUCCESS` with no skipped tests (FR-009, quickstart.md §1)
-- [ ] T019 [P] Run `git diff --stat` and confirm only `spring-petclinic-api-gateway/src/main/resources/static/scripts/pages/OwnersPage.js`, `e2e/tests/owner-search-empty-message.spec.ts` and files under `specs/US-17-show-a-message-when-the-owner-search-fin/` changed (FR-008; no `useRequest.js`, Java, config or protected-file edits). Do not commit
+- [X] T019 [P] Run `git diff --stat` and confirm only `spring-petclinic-api-gateway/src/main/resources/static/scripts/pages/OwnersPage.js`, `e2e/tests/owner-search-empty-message.spec.ts` and files under `specs/US-17-show-a-message-when-the-owner-search-fin/` changed (FR-008; no `useRequest.js`, Java, config or protected-file edits). Do not commit
 - [ ] T020 (Optional, needs a running stack) Walk through the manual browser check in `specs/US-17-show-a-message-when-the-owner-search-fin/quickstart.md` §3 steps 1–7 against `http://localhost:8085/owners`, and if available run `BASE_URL=http://localhost:8085 npx playwright test tests/owner-search-empty-message.spec.ts` in `e2e/`
 
 ---
