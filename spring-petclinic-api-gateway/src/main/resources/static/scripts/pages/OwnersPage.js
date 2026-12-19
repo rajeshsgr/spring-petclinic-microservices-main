@@ -1,4 +1,4 @@
-import { ref } from 'vue';
+import { computed, ref } from 'vue';
 
 import { ApiError, request, requireArray } from '../api/client.js';
 import { useRequest } from '../utils/useRequest.js';
@@ -11,6 +11,8 @@ export const OwnersPage = {
         const query = ref('');
         const submittedTerm = ref('');
         const searchError = ref('');
+        // True once the user has submitted the search form on this visit (an empty search counts).
+        const searchPerformed = ref(false);
         const state = useRequest(async ({ signal }) => {
             searchError.value = '';
             const term = submittedTerm.value;
@@ -26,8 +28,17 @@ export const OwnersPage = {
             }
         });
 
+        const showNoOwnersMessage = computed(() =>
+            searchPerformed.value
+            && !state.loading.value
+            && !state.failed.value
+            && !searchError.value
+            && owners.value.length === 0
+        );
+
         function search() {
             submittedTerm.value = query.value.trim();
+            searchPerformed.value = true;
             state.reload();
         }
 
@@ -35,6 +46,7 @@ export const OwnersPage = {
             query,
             owners,
             searchError,
+            showNoOwnersMessage,
             search,
             loading: state.loading,
             failed: state.failed,
@@ -66,7 +78,7 @@ export const OwnersPage = {
                         </tr>
                     </thead>
                     <tbody>
-                        <tr v-if="owners.length === 0">
+                        <tr v-if="showNoOwnersMessage">
                             <td colspan="5">No owners found</td>
                         </tr>
                         <tr v-for="owner in owners" :key="owner.id">
